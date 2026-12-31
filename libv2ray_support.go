@@ -227,6 +227,15 @@ func (d *ProtectedDialer) Dial(ctx context.Context,
 	network := dest.Network.SystemString()
 	Address := dest.NetAddr()
 
+	// the only option of sockopt that is not ignored here
+	if reset := sockopt.GetTcpReset(); reset != nil && dest.Network == v2net.Network_TCP {
+		conn, err := d.dialTCPReset(ctx, dest, reset)
+		if err == nil || reset.Strict || ctx.Err() != nil {
+			return conn, err
+		}
+		log.Printf("tcpReset: a usual connection to %s: %v", Address, err)
+	}
+
 	// v2ray server address,
 	// try to connect fixed IP if multiple IP parsed from domain,
 	// and switch to next IP if error occurred
