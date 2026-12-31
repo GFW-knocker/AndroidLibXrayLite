@@ -35,7 +35,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/apernet/quic-go"
+	"github.com/GFW-knocker/quic-go"
 
 	"github.com/GFW-knocker/Xray-core/transport/internet/quicdial"
 )

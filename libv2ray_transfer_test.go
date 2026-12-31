@@ -17,8 +17,9 @@ const transferCfg = `{"outbounds":[{"protocol":"freedom","tag":"direct"}],"dns":
 
 type transferServer struct {
 	*httptest.Server
-	uploads  atomic.Int32 // POSTs that reached /up
-	received atomic.Int64 // bytes the last /up read
+	downloads atomic.Int32 // GETs that reached /down
+	uploads   atomic.Int32 // POSTs that reached /up
+	received  atomic.Int64 // bytes the last /up read
 }
 
 func newTransferServer(t *testing.T) *transferServer {
@@ -27,6 +28,7 @@ func newTransferServer(t *testing.T) *transferServer {
 	mux := http.NewServeMux()
 	// /down?bytes=N[&pause=ms]: N bytes, with an optional pause halfway.
 	mux.HandleFunc("/down", func(w http.ResponseWriter, r *http.Request) {
+		ts.downloads.Add(1)
 		n, _ := strconv.Atoi(r.URL.Query().Get("bytes"))
 		pause, _ := strconv.Atoi(r.URL.Query().Get("pause"))
 		w.Header().Set("Content-Length", strconv.Itoa(n))
@@ -39,10 +41,13 @@ func newTransferServer(t *testing.T) *transferServer {
 	mux.HandleFunc("/short", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(make([]byte, 10))
 	})
+	// /up[?pause=ms]: reads the body, optionally waits, then answers
 	mux.HandleFunc("/up", func(w http.ResponseWriter, r *http.Request) {
 		ts.uploads.Add(1)
 		n, _ := io.Copy(io.Discard, r.Body)
 		ts.received.Store(n)
+		pause, _ := strconv.Atoi(r.URL.Query().Get("pause"))
+		time.Sleep(time.Duration(pause) * time.Millisecond)
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("/fail", func(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +132,52 @@ func TestMeasureOutboundTransferFailures(t *testing.T) {
 			if name == "timeout" && time.Since(start) > 2*time.Second {
 				t.Errorf("took %v with a 500 ms timeout", time.Since(start))
 			}
+		})
+	}
+}
+
+// The app's Upload / Download checkboxes: it always passes both URLs and gives an unchecked
+// direction 0 bytes. Each combination must run exactly its directions, and with both
+// checked the result is the sum of the two times (each endpoint here takes >= 300 ms).
+func TestMeasureOutboundTransferDirections(t *testing.T) {
+	ts := newTransferServer(t)
+	const size = 64 * 1024
+	down := ts.URL + "/down?pause=300&bytes=" + strconv.Itoa(size)
+	up := ts.URL + "/up?pause=300"
+
+	for _, tc := range []struct {
+		name               string
+		download, upload   bool
+		wantDowns, wantUps int32
+		minMs, maxMs       int64
+	}{
+		{"download only", true, false, 1, 0, 300, 550},
+		{"upload only", false, true, 0, 1, 300, 550},
+		{"both", true, true, 1, 1, 600, 900},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var downBytes, upBytes int64
+			if tc.download {
+				downBytes = size
+			}
+			if tc.upload {
+				upBytes = size
+			}
+			d0, u0 := ts.downloads.Load(), ts.uploads.Load()
+			ms, err := MeasureOutboundTransfer(transferCfg, down, downBytes, up, upBytes, 10000)
+			if err != nil {
+				t.Fatalf("= %d, %v", ms, err)
+			}
+			if got := ts.downloads.Load() - d0; got != tc.wantDowns {
+				t.Errorf("downloads = %d, want %d", got, tc.wantDowns)
+			}
+			if got := ts.uploads.Load() - u0; got != tc.wantUps {
+				t.Errorf("uploads = %d, want %d", got, tc.wantUps)
+			}
+			if ms < tc.minMs || ms > tc.maxMs {
+				t.Errorf("ms = %d, want %d..%d", ms, tc.minMs, tc.maxMs)
+			}
+			t.Logf("%s: %d ms", tc.name, ms)
 		})
 	}
 }

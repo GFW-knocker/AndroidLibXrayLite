@@ -27,12 +27,12 @@ import (
 	"github.com/GFW-knocker/Xray-core/common/serial"
 	v2filesystem "github.com/GFW-knocker/Xray-core/common/platform/filesystem"
 	v2core "github.com/GFW-knocker/Xray-core/core"
-	v2stats "github.com/GFW-knocker/Xray-core/features/stats"
 	v2serial "github.com/GFW-knocker/Xray-core/infra/conf/serial"
 	_ "github.com/GFW-knocker/Xray-core/main/distro/all"
 	v2internet "github.com/GFW-knocker/Xray-core/transport/internet"
 
 	v2applog "github.com/GFW-knocker/Xray-core/app/log"
+	v2stats "github.com/GFW-knocker/Xray-core/app/stats"
 	v2commlog "github.com/GFW-knocker/Xray-core/common/log"
 )
 
@@ -47,7 +47,7 @@ This is territory of Go, so no getter and setters!
 */
 type V2RayPoint struct {
 	SupportSet   V2RayVPNServiceSupportsSet
-	statsManager v2stats.Manager
+	statsManager *v2stats.Instance
 
 	dialer    *ProtectedDialer
 	v2rayOP   sync.Mutex
@@ -283,7 +283,7 @@ func (v *V2RayPoint) pointloop() error {
 		log.Println(err)
 		return err
 	}
-	v.statsManager = v.Vpoint.GetFeature(v2stats.ManagerType()).(v2stats.Manager)
+	v.statsManager = v.Vpoint.Stats
 
 	log.Println("start core")
 	v.IsRunning = true
@@ -416,15 +416,21 @@ func measureApps(apps []*serial.TypedMessage) []*serial.TypedMessage {
 	return ordered
 }
 
-/*NewV2RayPoint new V2RayPoint*/
-func NewV2RayPoint(s V2RayVPNServiceSupportsSet, adns bool) *V2RayPoint {
-	// inject our own log writer
-	v2applog.RegisterHandlerCreator(v2applog.LogType_Console,
+// inject our own log writer
+//
+// Done once at load, not in NewV2RayPoint: the core keeps these in a plain map
+// since v1.26.12, and writing to it while another instance is being created (a
+// delay test, say) would kill the process.
+func init() {
+	v2applog.HandlerCreators[v2applog.LogType_Console] =
 		func(lt v2applog.LogType,
 			options v2applog.HandlerCreatorOptions) (v2commlog.Handler, error) {
 			return v2commlog.NewLogger(createStdoutLogWriter()), nil
-		})
+		}
+}
 
+/*NewV2RayPoint new V2RayPoint*/
+func NewV2RayPoint(s V2RayVPNServiceSupportsSet, adns bool) *V2RayPoint {
 	dialer := NewPreotectedDialer(s)
 	v2internet.UseAlternativeSystemDialer(dialer)
 	return &V2RayPoint{

@@ -20,7 +20,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/apernet/quic-go/http3"
+	"github.com/GFW-knocker/quic-go/http3"
 	"github.com/miekg/dns"
 	"golang.org/x/crypto/cryptobyte"
 )

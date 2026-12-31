@@ -18,8 +18,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/apernet/quic-go"
-	"github.com/apernet/quic-go/http3"
+	"github.com/GFW-knocker/quic-go"
+	"github.com/GFW-knocker/quic-go/http3"
 
 	"github.com/GFW-knocker/Xray-core/transport/internet/quicdial"
 )

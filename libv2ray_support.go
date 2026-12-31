@@ -11,8 +11,6 @@ import (
 	"time"
 
 	v2net "github.com/GFW-knocker/Xray-core/common/net"
-	"github.com/GFW-knocker/Xray-core/features/dns"
-	"github.com/GFW-knocker/Xray-core/features/outbound"
 	v2internet "github.com/GFW-knocker/Xray-core/transport/internet"
 	"golang.org/x/sys/unix"
 )
@@ -222,11 +220,6 @@ func (d *ProtectedDialer) getFd(network v2net.Network) (fd int, err error) {
 	return
 }
 
-// Init implement internet.SystemDialer
-func (d *ProtectedDialer) Init(_ dns.Client, _ outbound.Manager) {
-	// do nothing
-}
-
 // Dial exported as the protected dial method
 func (d *ProtectedDialer) Dial(ctx context.Context,
 	src v2net.Address, dest v2net.Destination, sockopt *v2internet.SocketConfig) (net.Conn, error) {
@@ -294,7 +287,14 @@ func (d *ProtectedDialer) DestIpAddress() net.IP {
 
 func (d *ProtectedDialer) fdConn(ctx context.Context, ip net.IP, port int, fd int, network v2net.Network) (net.Conn, error) {
 
-	defer unix.Close(fd)
+	// From here on file owns fd, and its Close is the only one. Closing fd a
+	// second time could hit another connection that got the same number since.
+	file := os.NewFile(uintptr(fd), "Socket")
+	if file == nil {
+		// returned value will be nil if fd is not a valid file descriptor
+		return nil, errors.New("fdConn fd invalid")
+	}
+	defer file.Close()
 
 	// call android VPN service to "protect" the fd connecting straight out
 	if !d.Protect(fd) {
@@ -328,14 +328,6 @@ func (d *ProtectedDialer) fdConn(ctx context.Context, ip net.IP, port int, fd in
 			return nil, err
 		}
 	}
-
-	file := os.NewFile(uintptr(fd), "Socket")
-	if file == nil {
-		// returned value will be nil if fd is not a valid file descriptor
-		return nil, errors.New("fdConn fd invalid")
-	}
-
-	defer file.Close()
 
 	if network == v2net.Network_UDP {
 		// internet.DialSystem is expected to hand back a *PacketConnWrapper

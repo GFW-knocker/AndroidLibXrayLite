@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/apernet/quic-go"
+	"github.com/GFW-knocker/quic-go"
 )
 
 // gatewayCert mimics what a Cloudflare MASQUE edge presents: the subject CN and
