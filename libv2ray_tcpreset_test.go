@@ -68,6 +68,33 @@ func TestProtectedDialerTCPResetFallback(t *testing.T) {
 	}
 }
 
+// A failed tcpReset must not change the address of the usual connections, which could
+// be IPv6 then, and must go on with the other IPv4 ones itself.
+func TestTCPResetKeepsPreparedIP(t *testing.T) {
+	first, second := net.IPv4(127, 0, 0, 1), net.IPv4(127, 0, 0, 3)
+	d := NewPreotectedDialer(&countingProtect{})
+	d.currentServer = "server.example:9"
+	d.vServer = &resolved{domain: "server.example", Port: 9, IPs: []net.IP{first, net.ParseIP("2001:db8::1"), second}}
+	dest := v2net.TCPDestination(v2net.ParseAddress("server.example"), 9)
+	for i, want := range []net.IP{first, second, first, second} {
+		server, prepared, err := d.resolveTCPReset(dest)
+		if err != nil || !prepared || !server.IP.Equal(want) {
+			t.Errorf("attempt %d: %v %v %v, want %v", i, server, prepared, err, want)
+		}
+		if _, err := d.Dial(context.Background(), nil, dest, &v2internet.SocketConfig{
+			TcpReset: &v2internet.TcpReset{Method: v2internet.ResetTTL, KeepAlive: 5, Strict: true}}); err == nil {
+			t.Fatal("no error")
+		}
+		if ip := d.vServer.currentIP(); !ip.Equal(first) {
+			t.Fatalf("attempt %d: usual connections go to %v now", i, ip)
+		}
+	}
+	d.vServer.IPs = []net.IP{net.ParseIP("2001:db8::1")}
+	if _, _, err := d.resolveTCPReset(dest); err == nil || !strings.Contains(err.Error(), "IPv4") {
+		t.Errorf("only IPv6: %v", err)
+	}
+}
+
 // boundProtect stands in for a VPN that takes the unprotected connections: a
 // protected socket leaves from another address.
 type boundProtect struct{}

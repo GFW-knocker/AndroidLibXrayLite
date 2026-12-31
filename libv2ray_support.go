@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	v2net "github.com/GFW-knocker/Xray-core/common/net"
@@ -96,6 +97,8 @@ type ProtectedDialer struct {
 
 	vServer  *resolved
 	resolver *net.Resolver
+
+	resetFails atomic.Uint32 // of dialTCPReset to vServer
 
 	protectSet
 }

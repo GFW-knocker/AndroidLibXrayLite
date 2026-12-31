@@ -34,16 +34,17 @@ func (d *ProtectedDialer) dialTCPReset(ctx context.Context, dest v2net.Destinati
 			Strict:    true,
 		}})
 	if err != nil {
-		if prepared && reset.Strict {
-			d.vServer.NextIP() // else the usual connection does it
+		if prepared {
+			d.resetFails.Add(1) // the next one tries another address
 		}
 		return nil, err
 	}
 	return conn, nil
 }
 
-// resolveTCPReset returns the IPv4 address of dest, and whether it is the one that
-// PrepareDomain resolved.
+// resolveTCPReset returns an IPv4 address of dest, and whether it is one that
+// PrepareDomain resolved. It leaves alone which of those the usual connections use:
+// the next one there may be IPv6.
 func (d *ProtectedDialer) resolveTCPReset(dest v2net.Destination) (server *net.TCPAddr, prepared bool, err error) {
 	address := dest.NetAddr()
 	if address == d.currentServer {
@@ -53,10 +54,16 @@ func (d *ProtectedDialer) resolveTCPReset(dest v2net.Destination) (server *net.T
 				return nil, false, fmt.Errorf("fail to prepare domain %s", address)
 			}
 		}
-		if ip := d.vServer.currentIP().To4(); ip != nil {
-			return &net.TCPAddr{IP: ip, Port: d.vServer.Port}, true, nil
+		var ips []net.IP
+		for _, ip := range d.vServer.IPs {
+			if ip = ip.To4(); ip != nil {
+				ips = append(ips, ip)
+			}
 		}
-		return nil, false, fmt.Errorf("tcpReset: only for IPv4, not %v", d.vServer.currentIP())
+		if len(ips) == 0 {
+			return nil, false, fmt.Errorf("tcpReset: only for IPv4, not %v", d.vServer.IPs)
+		}
+		return &net.TCPAddr{IP: ips[int(d.resetFails.Load()%uint32(len(ips)))], Port: d.vServer.Port}, true, nil
 	}
 	resolved, err := d.lookupAddr(address)
 	if err != nil {
