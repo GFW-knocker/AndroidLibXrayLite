@@ -141,20 +141,23 @@ type transportOptions struct {
 	// WNoise sends junk UDP datagrams on the h3 socket before the handshake,
 	// to get an on-path filter to judge the flow on something other than a
 	// QUIC v1 Initial. "none" (default) sends nothing; "quic" sends a QUIC v2
-	// header, "quicv1" a v1 one, "random" 18 random bytes; anything else is
-	// read as a hex header to send verbatim ("d06b3343cf...", up to 50 bytes).
+	// header, "quicv1" a v1 one, "random" 18 random bytes; "quicinit" is a whole
+	// v2 Initial, and "stun", "sip", "rtp" and "srtp" are whole messages of those
+	// protocols. Anything else is read as a hex header to send verbatim
+	// ("d06b3343cf...", up to 50 bytes).
 	//
 	// Same vocabulary as an xray WireGuard outbound's wnoise, so values carry
 	// over unchanged. Needs alpn "h3"; the other paths are TCP.
 	WNoise string `json:"wnoise"`
 	// WNoiseCount is how many noise datagrams to send: "5" or a "3-8" range.
-	// Default 5, capped at 50.
+	// Default 5, capped at 50. "rtp" and "srtp" send at least 3.
 	WNoiseCount string `json:"wnoisecount"`
 	// WNoiseDelay is the pause after each datagram in milliseconds, "5" or a
 	// "5-10" range. Default 5, capped at 100.
 	WNoiseDelay string `json:"wnoisedelay"`
 	// WPayloadSize is how many random bytes follow the header, "5" or a "5-10"
-	// range. Default "5-10", capped at 100.
+	// range. Default "5-10", capped at 100. Not used by the presets that are
+	// whole packets: "quicinit", "stun", "sip", "rtp" and "srtp".
 	WPayloadSize string `json:"wpayloadsize"`
 	// Fingerprint selects a uTLS ClientHello ("chrome", "firefox", ...).
 	// Empty means standard library crypto/tls, which is the recommended

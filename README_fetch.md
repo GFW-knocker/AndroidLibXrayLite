@@ -237,10 +237,10 @@ that filter QUIC by version; see [QUIC version and noise](#quic-version-and-nois
 | `serverName` | string | URL host | SNI / certificate name override. |
 | `alpn` | string | `"auto"` | HTTP version: `auto`, `h1`, `h2`, `h3`. See [ALPN](#alpn). |
 | `quicVersion` | string | `"auto"` | h3 only: `auto` (v2 then v1), `v1`, `v2`. See [QUIC version and noise](#quic-version-and-noise). |
-| `wnoise` | string | `"none"` | h3 only: junk datagrams before the handshake. `none`, `quicinit` (the reliable one), `quic`, `quicv1`, `random`, or hex. |
-| `wnoisecount` | string | `"5"` | How many noise datagrams: `"5"` or a `"3-8"` range. Capped at 50. |
+| `wnoise` | string | `"none"` | h3 only: junk datagrams before the handshake. `none`, `quicinit` (the reliable one), `quic`, `quicv1`, `random`, `stun`, `sip`, `rtp`, `srtp`, or hex. |
+| `wnoisecount` | string | `"5"` | How many noise datagrams: `"5"` or a `"3-8"` range. Capped at 50. `rtp` and `srtp` send at least 3. |
 | `wnoisedelay` | string | `"5"` | Pause after each, milliseconds: `"5"` or `"5-10"`. Capped at 100. |
-| `wpayloadsize` | string | `"5-10"` | Random bytes after the header: `"8"` or `"5-10"`. Capped at 100. Not used by `quicinit`. |
+| `wpayloadsize` | string | `"5-10"` | Random bytes after the header: `"8"` or `"5-10"`. Capped at 100. Not used by `quicinit`, `stun`, `sip`, `rtp` and `srtp`. |
 | `disableChromeParrot` | bool | `false` | h3 only: stop shaping the QUIC handshake like Chrome. |
 | `fingerprint` | string | `""` (stdlib TLS) | uTLS ClientHello. See [Fingerprints](#fingerprints). |
 | `fragment` | object | none | TLS ClientHello splitting. See [Fragment](#fragment). **Cannot be combined with `proxy`.** |
@@ -529,15 +529,24 @@ filter judges the flow on those rather than on a v1 Initial.
 | `quic` | an 18-byte pseudo-QUIC long header carrying version `6b3343cf` (v2) |
 | `quicv1` | the same header carrying `00000001` (v1) |
 | `random` | 18 random bytes |
+| `stun` | a STUN binding request as a browser sends it, 96 bytes |
+| `sip` | a SIP `OPTIONS` request, about 300 bytes of text |
+| `rtp` | the start of an RTP audio stream (G.711), 172 bytes each |
+| `srtp` | the start of an SRTP audio stream (Opus), 90-150 bytes each |
 | hex, e.g. `"d06b3343cf"` | those bytes verbatim, up to 50 bytes |
 
-For every preset except `quicinit`, each datagram is the header followed by
-`wpayloadsize` random bytes; after each one there is a `wnoisedelay` pause, the
-last included, so the gap before the handshake is real. Counts and ranges take
-either a single number or `from-to`, both ends inclusive.
+For `quic`, `quicv1`, `random` and hex, each datagram is the header followed by
+`wpayloadsize` random bytes. After each datagram of any preset there is a
+`wnoisedelay` pause, the last included, so the gap before the handshake is real.
+Counts and ranges take either a single number or `from-to`, both ends inclusive.
 
 `quicinit` is a whole packet of a fixed size, so `wpayloadsize` does not apply
 to it, and one datagram is enough — use `"wnoisecount": "1"`.
+
+`stun`, `sip`, `rtp` and `srtp` are whole messages too, built by the same code
+as in an xray config, with new IDs each time. The packets of `rtp` and `srtp`
+are numbered and belong to one stream, so a lower `wnoisecount` is raised to 3.
+The same names work in `ProbeCert` and `ProbeWireGuard`.
 
 
 #### First check the zone actually offers HTTP/3

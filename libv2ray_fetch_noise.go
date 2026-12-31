@@ -30,6 +30,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/GFW-knocker/Xray-core/common/protocol/rtp"
+	"github.com/GFW-knocker/Xray-core/common/protocol/sip"
+	"github.com/GFW-knocker/Xray-core/common/protocol/stun"
 )
 
 // Named wnoise presets. Anything else is read as a hex header.
@@ -39,7 +43,16 @@ const (
 	noiseQUICv1 = "quicv1" // QUIC v1, RFC 9000
 	noiseRandom = "random"
 	noiseInit   = "quicinit" // a structurally valid v2 client Initial
+
+	// Whole messages, built by the core's own packages.
+	noiseSTUN = "stun" // a STUN binding request, RFC 8489
+	noiseSIP  = "sip"  // a SIP OPTIONS request, RFC 3261
+	noiseRTP  = "rtp"  // the start of an RTP stream, RFC 3550
+	noiseSRTP = "srtp" // the start of an SRTP stream, RFC 3711
 )
+
+// noisePresets lists the names for error messages.
+const noisePresets = `"none", "quic", "quicinit", "quicv1", "random", "stun", "sip", "rtp", "srtp"`
 
 // quicInitSize is the length of a "quicinit" datagram. RFC 9000 §14.1 requires
 // a client Initial to be padded to at least 1200 bytes, and that turns out to
@@ -149,19 +162,23 @@ func (o *transportOptions) noiseConfig() (*noiseConfig, error) {
 	switch n.mode {
 	case "", noiseNone:
 		return nil, nil
-	case noiseQUIC, noiseQUICv1, noiseRandom, noiseInit:
+	case noiseQUIC, noiseQUICv1, noiseRandom, noiseInit, noiseSTUN, noiseSIP:
+		return n, nil
+	case noiseRTP, noiseSRTP:
+		// Fewer packets make no stream; xray raises the count the same way.
+		n.countFrom, n.countTo = max(n.countFrom, rtp.MinRun), max(n.countTo, rtp.MinRun)
 		return n, nil
 	}
 
 	// Anything else is a custom header, given as hex.
 	if len(n.mode)%2 != 0 {
 		return nil, fmt.Errorf("wnoise %q has an odd number of hex digits: give whole bytes, "+
-			"or use \"none\", \"quic\", \"quicinit\", \"quicv1\" or \"random\"", o.WNoise)
+			"or use %s", o.WNoise, noisePresets)
 	}
 	header, err := hex.DecodeString(n.mode)
 	if err != nil {
-		return nil, fmt.Errorf("wnoise %q is neither a preset (\"none\", \"quic\", \"quicinit\", "+
-			"\"quicv1\", \"random\") nor a hex string: %w", o.WNoise, err)
+		return nil, fmt.Errorf("wnoise %q is neither a preset (%s) nor a hex string: %w",
+			o.WNoise, noisePresets, err)
 	}
 	if len(header) == 0 {
 		return nil, fmt.Errorf("wnoise is empty: use \"none\" to disable noise")
@@ -253,12 +270,25 @@ func (n *noiseConfig) nextHeader() []byte {
 
 // nextPacket returns one complete noise datagram.
 //
-// "quicinit" is a whole packet whose size is fixed by the RFC minimum, so
-// wpayloadsize does not apply to it; every other preset is a header followed
-// by wpayloadsize random bytes.
-func (n *noiseConfig) nextPacket() ([]byte, error) {
-	if n.mode == noiseInit {
-		p := quicInitPacket()
+// "quicinit" is a whole packet whose size is fixed by the RFC minimum, and
+// "stun", "sip", "rtp" and "srtp" are whole messages, so wpayloadsize does not
+// apply to them; every other preset is a header followed by wpayloadsize random
+// bytes. stream is what "rtp" and "srtp" take their next packet from, and nil
+// for the others.
+func (n *noiseConfig) nextPacket(stream *rtp.Stream) ([]byte, error) {
+	var whole func() []byte
+	switch n.mode {
+	case noiseInit:
+		whole = quicInitPacket
+	case noiseSTUN:
+		whole = stun.BindingRequest
+	case noiseSIP:
+		whole = sip.OptionsRequest
+	case noiseRTP, noiseSRTP:
+		whole = stream.Next
+	}
+	if whole != nil {
+		p := whole()
 		if p == nil {
 			return nil, fmt.Errorf("wnoise: cannot read random bytes")
 		}
@@ -285,9 +315,17 @@ func (n *noiseConfig) nextPacket() ([]byte, error) {
 // first handshake packet: the point is for these to be the opening datagrams
 // of the 4-tuple. Sending them anywhere else is wasted traffic.
 func (n *noiseConfig) send(ctx context.Context, pc *net.UDPConn, dst *net.UDPAddr) error {
+	// One stream per burst: its packets are numbered, and a burst to another
+	// address is another stream.
+	var stream *rtp.Stream
+	if n.mode == noiseRTP || n.mode == noiseSRTP {
+		if stream = rtp.NewStream(n.mode == noiseSRTP); stream == nil {
+			return fmt.Errorf("wnoise: cannot read random bytes")
+		}
+	}
 	count := noiseRand(n.countFrom, n.countTo)
 	for i := 0; i < count; i++ {
-		packet, err := n.nextPacket()
+		packet, err := n.nextPacket(stream)
 		if err != nil {
 			return err
 		}

@@ -195,6 +195,7 @@ func TestFetchWebLocal(t *testing.T) {
 	for _, q := range []struct{ name, ver, noise string }{
 		{"auto", "", ""}, {"v1", "v1", ""}, {"v2", "v2", ""},
 		{"v1-noise-quic", "v1", "quic"}, {"auto-quicinit", "", "quicinit"}, {"v2-noise-hex", "v2", "c06b3343cf08"},
+		{"v1-noise-stun", "v1", "stun"}, {"v2-noise-sip", "v2", "sip"}, {"auto-noise-rtp", "", "rtp"}, {"v1-noise-srtp", "v1", "SRTP"},
 	} {
 		for _, parrot := range []bool{true, false} {
 			o := map[string]any{"url": s.h3URL + "/", "alpn": "h3", "disableChromeParrot": !parrot}

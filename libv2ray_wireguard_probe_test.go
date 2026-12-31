@@ -121,7 +121,7 @@ func TestProbeWireGuardWithNoise(t *testing.T) {
 	server, client := newKey(t), newKey(t)
 	addr := newResponder(t, server, client.public)
 
-	for _, mode := range []string{"quic", "quicv1", "quicinit", "random", "d06b3343cf"} {
+	for _, mode := range []string{"quic", "quicv1", "quicinit", "random", "stun", "sip", "rtp", "srtp", "d06b3343cf"} {
 		// A responder drops an initiation arriving within HandshakeInitationRate
 		// (20ms) of the last one it consumed, so space the cases out; otherwise
 		// the first attempt of each is eaten by its flood protection.

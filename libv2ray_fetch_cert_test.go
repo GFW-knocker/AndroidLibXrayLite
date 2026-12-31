@@ -177,7 +177,7 @@ func TestProbeCertH3HangsUp(t *testing.T) {
 // The noise priming must not disturb the handshake.
 func TestProbeCertH3WithNoise(t *testing.T) {
 	addr := startQUIC(t, false)
-	for _, mode := range []string{"quicinit", "quic", "quicv1", "random"} {
+	for _, mode := range []string{"quicinit", "quic", "quicv1", "random", "stun", "sip", "rtp", "srtp"} {
 		r := probe(t, map[string]any{
 			"address": addr, "serverName": "consumer-masque.cloudflareclient.com",
 			"alpn": "h3", "timeout": 8000, "quicVersion": "v1",
