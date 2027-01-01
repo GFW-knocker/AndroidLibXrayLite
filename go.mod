@@ -3,7 +3,7 @@ module github.com/GFW-knocker/AndroidLibXrayLite
 go 1.27.5
 
 require (
-	github.com/GFW-knocker/Xray-core v1.26.12-mahsa-r1
+	github.com/GFW-knocker/Xray-core v1.27.1-mahsa-r1
 	github.com/GFW-knocker/quic-go v0.65.1-mahsa-r2
 	github.com/GFW-knocker/wireguard v1.0.8
 	github.com/miekg/dns v1.1.74
@@ -20,7 +20,6 @@ require (
 	github.com/google/btree v1.1.3 // indirect
 	github.com/google/gopacket v1.1.19 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/huin/goupnp v1.2.0 // indirect
 	github.com/jackpal/go-nat-pmp v1.0.2 // indirect
 	github.com/juju/ratelimit v1.0.2 // indirect

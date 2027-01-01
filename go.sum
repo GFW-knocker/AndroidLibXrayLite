@@ -1,7 +1,7 @@
 cloud.google.com/go v0.26.0/go.mod h1:aQUYkXzVsufM+DwF1aE+0xfcU+56JwCaLick0ClmMTw=
 github.com/BurntSushi/toml v0.3.1/go.mod h1:xHWCNGjB5oqiDr8zfno3MHue2Ht5sIBksp03qcyfWMU=
-github.com/GFW-knocker/Xray-core v1.26.12-mahsa-r1 h1:VHTZsiF/DpPa6ozmkyazOgpd7JjEOpo0lxxTkQCTRAY=
-github.com/GFW-knocker/Xray-core v1.26.12-mahsa-r1/go.mod h1:FT0cludpxEFPOw01vQt1ybSWcBEif/qxrjc2xnn0kLU=
+github.com/GFW-knocker/Xray-core v1.27.1-mahsa-r1 h1:k+8jZLscRk2LiSrKo8N0HVq2f/9sNZeKwtCkBHycU8k=
+github.com/GFW-knocker/Xray-core v1.27.1-mahsa-r1/go.mod h1:2EDm0Mgz0l1vG5J8KLuMWlkSNrw7Ame5YS8081cmWyM=
 github.com/GFW-knocker/quic-go v0.65.1-mahsa-r2 h1:00RCQBlRFsxyt/y3uxoTUJAD7uTM7RdaYc3RQ8nleC8=
 github.com/GFW-knocker/quic-go v0.65.1-mahsa-r2/go.mod h1:JXtAGHyPmvVhaoGTmk4LYZmQYzy9G6PIseYV/lcB5u0=
 github.com/GFW-knocker/wireguard v1.0.8 h1:6TWHVp/Xm6TRI4iHUCv7aPS8mXlTp6tMsk3xBHTW+tU=
@@ -46,8 +46,6 @@ github.com/google/gopacket v1.1.19 h1:ves8RnFZPGiFnTS0uPQStjwru6uO6h+nlr9j6fL7kF
 github.com/google/gopacket v1.1.19/go.mod h1:iJ8V8n6KS+z2U1A8pUwu8bW5SyEMkXJB8Yo/Vo+TKTo=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=
 github.com/google/uuid v1.6.0/go.mod h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=
-github.com/gorilla/websocket v1.5.3 h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=
-github.com/gorilla/websocket v1.5.3/go.mod h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=
 github.com/huin/goupnp v1.2.0 h1:uOKW26NG1hsSSbXIZ1IR7XP9Gjd1U8pnLaCMgntmkmY=
 github.com/huin/goupnp v1.2.0/go.mod h1:gnGPsThkYa7bFi/KWmEysQRf48l2dvR5bxr2OFckNX8=
 github.com/jackpal/go-nat-pmp v1.0.2 h1:KzKSgb7qkJvOUTqYl9/Hg/me3pWgBmERKrTGD7BdWus=
